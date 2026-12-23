@@ -2,6 +2,8 @@
 
 Turns any picture into Facebook, Instagram and LinkedIn versions. It runs in the browser, uses no AI and uploads nothing.
 
+**To use it:** open https://farhanzzzz.github.io/social-image-converter/ on a phone or computer.
+
 **To use it offline:** open `docs/index.html`. That one file is the whole program. You can copy it anywhere or send it to someone.
 
 ## What it does
