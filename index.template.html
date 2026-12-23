@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Social image converter</title>
+<meta name="claude:search" content="A tool that turns any picture into versions sized for Facebook, Instagram and LinkedIn. Drop, choose or paste pictures, pick a shape, and download each version or all of them as a ZIP. Nothing is cropped or redrawn, no AI is used, and pictures stay on the device. White page with a teal upload band. Also called an image resizer or social media image size tool.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face{font-family:Inter;font-weight:400 800;font-display:swap;src:url(data:font/woff2;base64,{{FONT}}) format("woff2")}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1519);--ink:light-dark(#111827,#eaf1f4);--soft:light-dark(#475569,#a9b8c2);--line:light-dark(#d5dee6,#2a3a43);--stage:light-dark(#eef5f8,#142229);--band:light-dark(#0e7f90,#0a5563);--act:light-dark(#0e7f90,#4cc3d4);--on:light-dark(#fff,#06262c);--warn:light-dark(#9a3412,#fdba74);--pick:light-dark(#fff,#33505c)}
+/* Phones from before 2024 do not know light-dark(), so they get the light colours. */
+@supports not (color:light-dark(#000,#fff)){:root{color-scheme:light;--bg:#fff;--ink:#111827;--soft:#475569;--line:#d5dee6;--stage:#eef5f8;--band:#0e7f90;--act:#0e7f90;--on:#fff;--warn:#9a3412;--pick:#fff}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}
+.in{max-width:1240px;margin:auto;padding-inline:max(16px,4vw)}
+button,.pick{font:inherit;font-weight:600;line-height:1.2;min-height:44px;padding:10px 20px;border:0;border-radius:10px;background:var(--act);color:var(--on);cursor:pointer}
+button:hover{filter:brightness(1.08)}button:disabled{opacity:.6;cursor:default}
+.quiet{background:none;color:var(--ink);border:1px solid var(--line)}
+:focus-visible,input:focus-visible+span,#file:focus-visible+label{outline:3px solid var(--act);outline-offset:3px}
+
+.band{background:var(--band);color:#fff;padding-block:clamp(28px,4vw,52px)}
+.band .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(24px,4vw,64px);align-items:center}
+h1{font-size:clamp(34px,4.6vw,52px);line-height:1.05;font-weight:800;letter-spacing:-.025em;text-wrap:balance}
+.band p{margin-top:14px;max-width:44ch;font-size:17px}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+#file:focus-visible+label{outline-color:#fff}
+.drop{display:grid;justify-items:center;gap:14px;padding:clamp(28px,4vw,48px) 20px;border:2px dashed #ffffffb0;border-radius:18px;text-align:center;cursor:pointer}
+.drop svg{width:min(260px,70%);height:auto}
+.pick{display:inline-grid;place-items:center;background:#fff;color:#0b5f6d}
+.drop small{font-size:14px;max-width:44ch}
+.over .drop{background:#ffffff26;border-style:solid}
+
+#options{display:flex;flex-wrap:wrap;gap:18px 36px;padding-block:22px;border-bottom:1px solid var(--line)}
+fieldset{border:0;margin:0;padding:0}legend{padding:0;margin-bottom:6px;font-size:14px;color:var(--soft)}
+.seg{display:flex;flex-wrap:wrap;gap:4px;background:var(--stage);border-radius:12px;padding:4px}
+.seg input{position:absolute;opacity:0}
+.seg span{display:grid;place-items:center;min-height:44px;padding:0 15px;border-radius:9px;font-size:15px;font-weight:500;cursor:pointer}
+.seg input:checked+span{background:var(--pick);font-weight:700;box-shadow:0 1px 3px #0f172a33}
+
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding-top:22px}.bar:not(:has(button:not([hidden]))){padding:0}
+#status{flex:1 1 200px;font-weight:600}
+article{padding-block:26px 34px;border-bottom:1px solid var(--line)}
+article>header{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-bottom:16px}
+h2{font-size:22px;line-height:1.25;overflow-wrap:anywhere}
+article>header p{flex:1 1 200px;color:var(--soft);font-size:15px}
+.note,.error{margin-bottom:16px;max-width:75ch;font-size:15px}.error{color:var(--warn);font-weight:500}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,2vw,28px);transition:opacity .15s}
+.busy .row{opacity:.4}
+.wait{height:220px;border-radius:14px;background:var(--stage)}
+.stage{display:grid;place-items:center;height:clamp(260px,31vw,400px);padding:18px;background:var(--stage);border-radius:14px;margin-bottom:14px}
+.pic{padding:0;background:none;border-radius:4px;height:100%;width:100%;display:grid;place-items:center;cursor:zoom-in}
+.pic img{display:block;width:auto;height:auto;max-width:100%;max-height:100%;box-shadow:0 2px 14px #0f172a2e}
+h3{font-size:18px}section p{color:var(--soft);font-size:15px}section>button{margin-top:12px;width:100%}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px clamp(20px,3vw,44px);padding-block:36px 48px}
+.facts h2{font-size:18px;margin-bottom:4px}.facts p{color:var(--soft);font-size:15px}
+#toast{position:fixed;inset:auto 16px 16px;margin:auto;width:fit-content;max-width:min(560px,100% - 32px);background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 18px;font-size:15px}
+#toast:empty{display:none}
+dialog{border:0;padding:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:var(--bg);color:var(--ink)}
+dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+dialog div{display:flex;align-items:center;gap:16px;padding:10px 16px;border-bottom:1px solid var(--line)}dialog p{flex:1;font-size:15px}
+dialog figure{margin:0;overflow:auto;background:var(--stage);display:grid;padding:16px}dialog img{margin:auto;max-width:none}
+@media(max-width:820px){.band .in,.facts{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:620px){.row{grid-template-columns:minmax(0,1fr)}.stage{height:auto;max-height:none}.pic img{max-height:70vh}.seg span{padding:0 12px}fieldset:first-child,fieldset:first-child .seg{width:100%}fieldset:first-child .seg{display:grid;grid-template-columns:1fr 1fr}article>header h2{flex:1 1 100%}article>header p{flex:1 1 calc(100% - 130px)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="band"><div class="in">
+  <div>
+    <h1>Social image converter</h1>
+    <p>Add any picture and get a Facebook, Instagram and LinkedIn version straight away. The whole picture stays in. No crop, no stretch, no AI.</p>
+  </div>
+  <div>
+    <input type="file" id="file" multiple accept="image/*,.heic,.heif,.tif,.tiff,.avif,.svg,.bmp,.ico">
+    <label class="drop" for="file">
+      <svg viewBox="0 0 260 96" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+        <rect x="3" y="18" width="84" height="60" rx="5"/><path d="M8 68l22-24 16 16 12-11 24 21"/><circle cx="64" cy="35" r="6" fill="#fff"/>
+        <path d="M100 48h26m-9-9l9 9-9 9"/>
+        <rect x="142" y="26" width="35" height="44" rx="4"/><rect x="186" y="31" width="34" height="34" rx="4"/><rect x="229" y="38" width="28" height="20" rx="4"/>
+      </svg>
+      <span class="pick">Choose pictures</span>
+      <small>Or drop or paste them anywhere on this page. JPG, PNG, HEIC, WebP, AVIF, GIF, BMP, SVG and TIFF.</small>
+    </label>
+  </div>
+</div></div>
+
+<main class="in">
+  <form id="options" onsubmit="return false">
+    <fieldset><legend>Shape</legend><div class="seg">
+      <label><input type="radio" name="shape" value="auto" id="s-auto" checked><span>Best fit</span></label>
+      <label><input type="radio" name="shape" value="portrait" id="s-portrait"><span>Portrait 4:5</span></label>
+      <label><input type="radio" name="shape" value="square" id="s-square"><span>Square</span></label>
+      <label><input type="radio" name="shape" value="landscape" id="s-landscape"><span>Landscape</span></label></div></fieldset>
+    <fieldset><legend>Space around it, if needed</legend><div class="seg">
+      <label><input type="radio" name="fill" value="auto" id="f-auto" checked><span>Match picture</span></label>
+      <label><input type="radio" name="fill" value="blur" id="f-blur"><span>Soft blur</span></label>
+      <label><input type="radio" name="fill" value="white" id="f-white"><span>White</span></label></div></fieldset>
+    <fieldset><legend>File type</legend><div class="seg">
+      <label><input type="radio" name="type" value="image/png" id="t-png" checked><span>PNG, no loss</span></label>
+      <label><input type="radio" name="type" value="image/jpeg" id="t-jpg"><span>JPG, smaller</span></label></div></fieldset>
+  </form>
+  <div class="bar"><p id="status" role="status"></p>
+    <button type="button" id="clear" class="quiet" hidden>Clear all</button>
+    <button type="button" id="all" hidden>Download all as ZIP</button></div>
+  <div id="list"></div>
+  <div class="facts">
+    <div><h2>Your picture is not changed</h2><p>It is resized once, with high-quality resampling. Nothing is cropped, stretched, sharpened or redrawn.</p></div>
+    <div><h2>Your picture stays with you</h2><p>All the work happens in this browser. Nothing is uploaded, and it also works offline.</p></div>
+    <div><h2>What the platforms do next</h2><p>Facebook, Instagram and LinkedIn compress every upload. Starting from the right size and best quality gives them the least to spoil.</p></div>
+  </div>
+</main>
+<p id="toast" role="status"></p>
+<dialog id="zoom" aria-labelledby="biglabel"><div><p id="biglabel"></p><button type="button" id="close">Close</button></div><figure><img id="big" alt=""></figure></dialog>
+
+<script type="text/plain" id="example"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1000"><defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="#f7b267"/><stop offset="1" stop-color="#fde2c0"/></linearGradient><linearGradient id="b" x2="0" y2="1"><stop stop-color="#1b8fa0"/><stop offset="1" stop-color="#0b4d5a"/></linearGradient></defs><path fill="url(#a)" d="M0 0h1500v1000H0z"/><circle cx="1030" cy="400" r="120" fill="#fff4dc"/><path fill="#c98a6b" d="M0 560l210-190 170 120 260-250 230 230 190-110 440 230v410H0z"/><path fill="#8f5f5a" d="M0 640l330-170 240 130 300-150 630 190v360H0z"/><path fill="url(#b)" d="M0 640h1500v360H0z"/><path fill="#fff4dc" opacity=".55" d="M930 665h200v10H930zM960 700h140v9H960zM900 740h250v10H900zM980 785h110v9H980z"/><path fill="#fff" d="M470 700V420l170 280z"/><path fill="#f4d9b8" d="M452 700V480L330 700z"/><path fill="#3a2430" d="M300 720h390l-60 70H370z"/><path fill="#3a2430" d="M456 410h9v312h-9z"/></svg></script>
+<script type="text/plain" id="lib-heic">{{HEIC}}</script>
+<script type="text/plain" id="lib-pako">{{PAKO}}</script>
+<script type="text/plain" id="lib-tiff">{{TIFF}}</script>
+<script type="text/plain" id="worker">{{WORKER}}</script>
+<script id="engine">{{ENGINE}}</script>
+<script>{{APP}}</script>
+</body>
+</html>

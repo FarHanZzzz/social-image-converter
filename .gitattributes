@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.woff2 binary
+vendor/** -diff linguist-vendored
+docs/** -diff linguist-generated

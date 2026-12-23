@@ -1,0 +1,41 @@
+// Opens the built page as a plain file in real Edge, uploads pictures, presses download, and saves screenshots.
+// Usage: node open_file.js WORK_FOLDER picture [picture ...]
+const { spawn } = require('child_process'), fs = require('fs'), path = require('path');
+const [, , work, ...pictures] = process.argv, pause = ms => new Promise(r => setTimeout(r, ms));
+const profile = path.join(work, 'profile'), got = path.join(work, 'downloads');
+fs.mkdirSync(got, { recursive: true }); fs.rmSync(path.join(profile, 'DevToolsActivePort'), { force: true });
+const page = 'file:///' + path.join(__dirname, '../dist/social-image-converter.html').replace(/\\/g, '/');
+const edge = spawn('C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', ['--headless=new', '--no-first-run', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--window-size=1280,1400', 'about:blank'], { stdio: 'ignore' });
+(async () => {
+  const f = path.join(profile, 'DevToolsActivePort');
+  for (let i = 0; i < 100 && !fs.existsSync(f); i++) await pause(100);
+  await pause(200);
+  const port = fs.readFileSync(f, 'utf8').split('\n')[0];
+  const tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page');
+  const ws = new WebSocket(tab.webSocketDebuggerUrl), wait = new Map(), log = []; let n = 0;
+  await new Promise(r => ws.onopen = r);
+  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id) { wait.get(m.id)(m.result || m); wait.delete(m.id); } else if (/exceptionThrown|entryAdded|consoleAPICalled/.test(m.method)) log.push(JSON.stringify(m.params).slice(0, 300)); else if (m.method === 'Network.requestWillBeSent' && /^https?:/.test(m.params.request.url)) log.push('REQUEST ' + m.params.request.url); };
+  const send = (method, params = {}) => new Promise(r => { wait.set(++n, r); ws.send(JSON.stringify({ id: n, method, params })); });
+  const js = async expression => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true })).result?.value;
+  const shot = async name => fs.writeFileSync(path.join(work, name), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  for (const d of ['Page', 'Runtime', 'Log', 'DOM', 'Network']) await send(d + '.enable');
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+  await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: got });
+  await send('Page.navigate', { url: page });
+  const ready = async test => { const t = Date.now(); while (Date.now() - t < 25000) { if (await js(test)) return Date.now() - t; await pause(100); } return 'NEVER'; };
+  console.log('example shown after ms:', await ready('document.querySelectorAll("section img").length === 3'));
+  await pause(400); await shot('light-desktop.png');
+  const { root } = await send('DOM.getDocument'), { nodeId } = await send('DOM.querySelector', { nodeId: root.nodeId, selector: '#file' });
+  await send('DOM.setFileInputFiles', { nodeId, files: pictures.map(p => path.resolve(p)) });
+  console.log('uploads ready after ms:', await ready('/ready/.test(document.getElementById("status").textContent)'), '|', await js('document.getElementById("status").textContent'));
+  await pause(700); await shot('light-results.png');
+  await js('document.querySelector("section > button").click()'); await pause(800);
+  await js('document.getElementById("all").click()'); await pause(2500);
+  console.log('downloaded:', fs.readdirSync(got).map(f => f + ' ' + fs.statSync(path.join(got, f)).size).join(', '));
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await js('scrollTo(0,0)'); await pause(400); await shot('phone-top.png');
+  await js('document.querySelector("article").scrollIntoView()'); await pause(400); await shot('phone-results.png');
+  console.log('phone: page width', await js('document.documentElement.scrollWidth'), 'of 390');
+  console.log('errors and web requests:', log.length ? log.join('\n') : 'none');
+  await send('Browser.close');
+})().catch(e => { console.log('FAILED', e); process.exitCode = 1; }).finally(() => setTimeout(() => edge.kill(), 500));
